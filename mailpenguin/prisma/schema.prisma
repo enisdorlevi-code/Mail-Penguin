@@ -1,0 +1,109 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider          = "postgresql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+}
+
+enum CampaignStatus {
+  DRAFT
+  READY
+  SENT
+}
+
+model Profile {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @unique @db.Uuid
+  email         String   @unique
+  displayName   String?
+  avatarUrl     String?
+  shopDomain    String?
+  onboardedAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  brand         ShopifyUserData?
+  connection    ShopifyConnection?
+  products      ShopifyProduct[]
+  campaigns     EmailCampaign[]
+}
+
+model ShopifyUserData {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @unique @db.Uuid
+  brandName        String
+  shopUrl          String
+  logoUrl          String?
+  primaryColor     String   @default('#111827')
+  backgroundColor  String   @default('#ffffff')
+  tones            String[] @db.Text
+  additionalPrefs  Json?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  archivedAt       DateTime?
+
+  profile          Profile  @relation(fields: [userId], references: [userId], onDelete: Cascade)
+}
+
+model ShopifyConnection {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @unique @db.Uuid
+  shopDomain   String    @unique
+  accessToken  String
+  scopes       String[]  @db.Text
+  expiresAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  profile      Profile   @relation(fields: [userId], references: [userId], onDelete: Cascade)
+}
+
+model ShopifyProduct {
+  id               BigInt   @id
+  userId           String   @db.Uuid
+  title            String
+  description      String?
+  productType      String?
+  status           String?
+  price            Decimal? @db.Decimal(18, 2)
+  currency         String?  @default("USD")
+  imageUrl         String?
+  inventoryCount   Int?
+  productHandle    String?
+  tags             String[] @db.Text
+  updatedAt        DateTime @default(now())
+  createdAt        DateTime @default(now())
+
+  profile          Profile  @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([productHandle])
+}
+
+model EmailCampaign {
+  id                 String          @id @default(uuid()) @db.Uuid
+  userId             String          @db.Uuid
+  title              String?
+  subject            String
+  preheader          String?
+  heroHtml           String?
+  bodyHtml           String
+  ctaLabel           String?
+  ctaUrl             String?
+  footerHtml         String?
+  rawResponse        Json?
+  status             CampaignStatus  @default(DRAFT)
+  selectedProductIds BigInt[]        @db.BigInt
+  generatedAt        DateTime?       @default(now())
+  publishedAt        DateTime?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  profile            Profile         @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([createdAt])
+}
